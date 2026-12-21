@@ -1,0 +1,23 @@
+# Scanner binary downloaded by scripts/install-cli.sh
+.tools/
+shiftleft
+shiftleft.exe
+
+# Live scan output can contain short code snippets. Never commit it.
+scan-output/*
+!scan-output/.gitkeep
+sast-results.json
+*-sast.json
+output.json
+*.sarif
+
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Language leftovers
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

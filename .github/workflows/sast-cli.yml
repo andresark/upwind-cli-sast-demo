@@ -1,0 +1,93 @@
+# Scan the checked-out source tree with the Upwind CLI.
+# Official GitHub Actions published by Upwind scan container images only.
+# For a directory scan, docs say to run the CLI directly:
+# https://docs.upwind.io/code/ci/github-actions
+# https://docs.upwind.io/code/cli/scanning-files
+name: Upwind CLI SAST
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Upwind CLI
+        run: |
+          OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+          ARCH=$([ "$(uname -m)" = "x86_64" ] && echo amd64 || echo arm64)
+          curl -fsS -L "https://releases.upwind.io/shiftleft/stable/${OS}/${ARCH}/shiftleft-${OS}-${ARCH}" \
+            -o shiftleft
+          chmod +x shiftleft
+          ./shiftleft version
+
+      - name: Baseline scan of the default branch
+        if: github.event_name == 'push'
+        env:
+          UPWIND_CLIENT_ID: ${{ secrets.UPWIND_CLIENT_ID }}
+          UPWIND_CLIENT_SECRET: ${{ secrets.UPWIND_CLIENT_SECRET }}
+        run: |
+          if [ -z "${UPWIND_CLIENT_ID}" ] || [ -z "${UPWIND_CLIENT_SECRET}" ]; then
+            echo "UPWIND_CLIENT_ID and UPWIND_CLIENT_SECRET must be set as repository secrets."
+            exit 1
+          fi
+          mkdir -p scan-output
+          # Leave CLI stdout on the job log. Do not pass --no-console.
+          ./shiftleft file --filename=. \
+            --scan-sast \
+            --output-sast-json=scan-output/sast-results.json \
+            --repository="https://github.com/${{ github.repository }}" \
+            --branch="${{ github.ref_name }}" \
+            --commit-sha="${{ github.sha }}" \
+            --initiator="${{ github.actor }}" \
+            --source=GITHUB_ACTIONS \
+            --upwind-client-id="${UPWIND_CLIENT_ID}" \
+            --upwind-client-secret="${UPWIND_CLIENT_SECRET}"
+
+      - name: Pull request scan with SAST gate flags
+        if: github.event_name == 'pull_request'
+        env:
+          UPWIND_CLIENT_ID: ${{ secrets.UPWIND_CLIENT_ID }}
+          UPWIND_CLIENT_SECRET: ${{ secrets.UPWIND_CLIENT_SECRET }}
+        run: |
+          if [ -z "${UPWIND_CLIENT_ID}" ] || [ -z "${UPWIND_CLIENT_SECRET}" ]; then
+            echo "UPWIND_CLIENT_ID and UPWIND_CLIENT_SECRET must be set as repository secrets."
+            exit 1
+          fi
+          mkdir -p scan-output
+          # --filename is required in CI. Omitting it scans the working directory.
+          # --main-branch names the baseline branch for comparison.
+          # --pr-id plus --enforce-block-policy fails the job on a SAST block verdict.
+          # A subdirectory or --exclude-paths scan gets no verdict, so it cannot fail here.
+          ./shiftleft file --filename=. \
+            --scan-sast \
+            --output-sast-json=scan-output/sast-results.json \
+            --repository="https://github.com/${{ github.repository }}" \
+            --branch="${{ github.head_ref }}" \
+            --commit-sha="${{ github.sha }}" \
+            --initiator="${{ github.actor }}" \
+            --main-branch="${{ github.base_ref }}" \
+            --pr-id="${{ github.event.number }}" \
+            --enforce-block-policy \
+            --source=GITHUB_ACTIONS \
+            --upwind-client-id="${UPWIND_CLIENT_ID}" \
+            --upwind-client-secret="${UPWIND_CLIENT_SECRET}"
+
+      - name: Print SAST report
+        if: success()
+        run: python3 scripts/print-sast-summary.py scan-output/sast-results.json
+
+      - name: Upload SAST JSON
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upwind-sast-json
+          path: scan-output/sast-results.json
+          if-no-files-found: error

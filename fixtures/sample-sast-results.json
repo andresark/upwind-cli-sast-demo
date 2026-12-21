@@ -1,0 +1,45 @@
+{
+  "_sample": true,
+  "_comment": "Fabricated example of --output-sast-json shape. Not a live scan. No real repository snippets.",
+  "fingerprint": "sample-fingerprint-not-a-real-scan",
+  "repository": "https://github.com/example/upwind-cli-sast-demo",
+  "branch": "main",
+  "commitSha": "0000000000000000000000000000000000000000",
+  "scope": "",
+  "complete": true,
+  "rulesetVersion": "sample",
+  "counts": {
+    "total": 2,
+    "likelyFalsePositives": 1
+  },
+  "findings": [
+    {
+      "ruleId": "sample.sql-injection",
+      "cwe": ["CWE-89"],
+      "confidence": "high",
+      "severity": "CRITICAL",
+      "message": "SAMPLE: Flask request data concatenated into a SQL query",
+      "filePath": "src/app.py",
+      "startLine": 33,
+      "endLine": 33,
+      "startCol": 5,
+      "endCol": 72,
+      "findingKey": "sample-finding-app-sql"
+    },
+    {
+      "ruleId": "sample.weak-password-hash",
+      "cwe": ["CWE-916"],
+      "confidence": "medium",
+      "severity": "MEDIUM",
+      "message": "SAMPLE: weak password hash inside a colocated *_test.py file",
+      "filePath": "src/hash_password_test.py",
+      "startLine": 14,
+      "endLine": 14,
+      "startCol": 5,
+      "endCol": 62,
+      "findingKey": "sample-finding-test-hash",
+      "verdict": "likely_false_positive",
+      "verdictReasons": ["test_code"]
+    }
+  ]
+}

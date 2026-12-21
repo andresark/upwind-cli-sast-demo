@@ -1,0 +1,3 @@
+# No third-party packages are installed for the scan.
+# src/app.py imports flask, lxml, and Crypto so the SAST rules can match those APIs.
+# The file is here so a directory scan has a dependency manifest.
